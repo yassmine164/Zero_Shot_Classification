@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+.cache/
+
+# BBC dataset
+data/raw/*.csv
+data/processed/*.csv
+
+# Predictions containing article text
+results/predictions/*.csv

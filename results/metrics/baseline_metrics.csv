@@ -1,0 +1,2 @@
+model,accuracy,macro_f1
+TF-IDF + Logistic Regression,0.9661190965092402,0.965689753445254

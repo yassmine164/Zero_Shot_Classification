@@ -1,0 +1,2 @@
+model,accuracy,macro_f1,execution_time_seconds
+DistilBART Zero-Shot,0.7412731006160165,0.7278229706408998,313.66478180885315
