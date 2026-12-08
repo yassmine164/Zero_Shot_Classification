@@ -3,18 +3,23 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 
-from sklearn.metrics import (
-    confusion_matrix,
-    classification_report
-)
-
 from src.ui import load_css, render_sidebar
+from src.data_loader import (
+    load_global_metrics,
+    load_language_metrics,
+    load_old_predictions,
+    load_multilingual_predictions,
+)
+from src.evaluation import compare_models
 
 
+# --------------------------------------------------
 # PAGE CONFIGURATION
+# --------------------------------------------------
+
 st.set_page_config(
-    page_title="Model Evaluation | Zero-Shot AI",
-    page_icon="📈",
+    page_title="Overview | Zero-Shot AI",
+    page_icon="📊",
     layout="wide"
 )
 
@@ -22,267 +27,245 @@ load_css()
 render_sidebar()
 
 
+# --------------------------------------------------
 # HEADER
+# --------------------------------------------------
+
 st.markdown("""
 <div class="hero">
-    <div class="status">● MODEL EVALUATION CENTER</div>
-    <div class="hero-title">📈 Model Evaluation</div>
+    <div class="status">● MULTILINGUAL AI SYSTEM</div>
+    <div class="hero-title">Zero-Shot Intelligence Overview</div>
     <div class="hero-subtitle">
-        Deep analysis of classification performance,
-        prediction quality and model errors.
+        Multilingual Natural Language Processing
+        · English · Arabic · French Demo
     </div>
 </div>
 """, unsafe_allow_html=True)
 
 
+# --------------------------------------------------
+# LOAD DATA
+# --------------------------------------------------
 
 @st.cache_data
-def load_data():
-    baseline = pd.read_csv(
-        "results/predictions/baseline_predictions.csv"
-    )
-
-    zero_shot = pd.read_csv(
-        "results/predictions/zero_shot_predictions.csv"
-    )
-
-    # Rename the true label column
-    zero_shot = zero_shot.rename(
-    columns={"label_text": "true_label"}
-)
-
-    return baseline, zero_shot
+def get_dashboard_data():
+    return {
+        "global": load_global_metrics(),
+        "languages": load_language_metrics(),
+        "old": load_old_predictions(),
+        "multilingual": load_multilingual_predictions()
+    }
 
 
-try:
-    baseline_df, zero_df = load_data()
+data = get_dashboard_data()
 
-except Exception as e:
-    st.error(f"Could not load prediction files: {e}")
+global_df = data["global"]
+language_df = data["languages"]
+old_df = data["old"]
+multi_df = data["multilingual"]
+
+
+if global_df is None or global_df.empty:
+    st.error("Global metrics file is missing or empty.")
+    st.stop()
+
+if language_df is None or language_df.empty:
+    st.error("Language metrics file is missing or empty.")
+    st.stop()
+
+if multi_df is None or multi_df.empty:
+    st.error("Multilingual predictions file is missing or empty.")
     st.stop()
 
 
-# CHECK DATA
-required_columns = [
-    "text",
-    "true_label",
-    "predicted_label"
-]
+# --------------------------------------------------
+# GLOBAL PERFORMANCE
+# --------------------------------------------------
 
-for name, df in [
-    ("Baseline", baseline_df),
-    ("Zero-Shot", zero_df)
-]:
-    missing = [
-        col for col in required_columns
-        if col not in df.columns
-    ]
+global_metrics = global_df.iloc[0]
 
-    if missing:
-        st.error(
-            f"{name} prediction file is missing columns: {missing}"
-        )
-        st.stop()
-
-    if df.empty:
-        st.error(f"{name} prediction file is empty.")
-        st.stop()
-
-
-# MODEL SELECTION
-st.divider()
-st.subheader("🔬 Select Model")
-
-model_choice = st.selectbox(
-    "Choose a model to evaluate",
-    [
-        "DistilBART Zero-Shot",
-        "TF-IDF + Logistic Regression"
-    ],
-    key="overview_selector_model"
-)
-
-if model_choice == "DistilBART Zero-Shot":
-    predictions = zero_df.copy()
-else:
-    predictions = baseline_df.copy()
-
-
-# PREPARE LABELS
-y_true = predictions["true_label"].astype(str).str.strip()
-y_pred = predictions["predicted_label"].astype(str).str.strip()
-
-labels = sorted(set(y_true) | set(y_pred))
-
-
-# CLASSIFICATION REPORT
-report = classification_report(
-    y_true,
-    y_pred,
-    labels=labels,
-    output_dict=True,
-    zero_division=0
-)
-
-class_df = pd.DataFrame(report).T
-
-class_df = (
-    class_df.loc[labels, ["precision", "recall", "f1-score", "support"]]
-    .reset_index()
-    .rename(columns={"index": "Category"})
-)
-
-
-# OVERALL PERFORMANCE
-st.divider()
-st.subheader("🎯 Overall Performance")
-
-accuracy = (y_true == y_pred).mean()
-
-macro_precision = report["macro avg"]["precision"]
-macro_recall = report["macro avg"]["recall"]
-macro_f1 = report["macro avg"]["f1-score"]
+st.subheader("🎯 Global Model Performance")
 
 c1, c2, c3, c4 = st.columns(4)
 
-c1.metric("Accuracy", f"{accuracy:.2%}")
-c2.metric("Macro Precision", f"{macro_precision:.2%}")
-c3.metric("Macro Recall", f"{macro_recall:.2%}")
-c4.metric("Macro F1-score", f"{macro_f1:.2%}")
+c1.metric(
+    "Accuracy",
+    f"{global_metrics['accuracy']:.2%}"
+)
+
+c2.metric(
+    "Macro Precision",
+    f"{global_metrics['macro_precision']:.2%}"
+)
+
+c3.metric(
+    "Macro Recall",
+    f"{global_metrics['macro_recall']:.2%}"
+)
+
+c4.metric(
+    "Macro F1-score",
+    f"{global_metrics['macro_f1']:.2%}"
+)
 
 
-# CONFUSION MATRIX
+# --------------------------------------------------
+# DATASET INFORMATION
+# --------------------------------------------------
+
 st.divider()
-st.subheader("🔲 Confusion Matrix")
+st.subheader("🌍 Multilingual Dataset")
 
-cm = confusion_matrix(
-    y_true,
-    y_pred,
-    labels=labels
+total_samples = len(multi_df)
+
+language_names = {
+    "en": "English",
+    "ar": "Arabic",
+    "fr": "French"
+}
+
+language_display = language_df.copy()
+
+language_display["Language"] = (
+    language_display["language"]
+    .map(language_names)
+    .fillna(language_display["language"])
 )
 
-fig = px.imshow(
-    cm,
-    x=labels,
-    y=labels,
-    text_auto=True,
-    color_continuous_scale="Purples",
-    labels={
-        "x": "Predicted Label",
-        "y": "True Label",
-        "color": "Number of articles"
-    },
-    title=f"Confusion Matrix — {model_choice}"
+c1, c2, c3 = st.columns(3)
+
+c1.metric("Total evaluated articles", f"{total_samples:,}")
+
+c2.metric(
+    "Languages evaluated",
+    str(language_df["language"].nunique())
 )
 
-fig.update_layout(
-    template="plotly_dark",
-    paper_bgcolor="rgba(0,0,0,0)",
-    plot_bgcolor="rgba(0,0,0,0)"
-)
-
-st.plotly_chart(
-    fig,
-    use_container_width=True
-)
-
-st.caption(
-    "Rows represent actual categories; columns represent predicted categories."
+c3.metric(
+    "Classification errors",
+    f"{int((multi_df['true_label'] != multi_df['predicted_label']).sum()):,}"
 )
 
 
-# PERFORMANCE BY CATEGORY
+# --------------------------------------------------
+# PERFORMANCE BY LANGUAGE
+# --------------------------------------------------
+
 st.divider()
-st.subheader(" Performance by Category")
+st.subheader("📈 Performance by Language")
 
-metric_choice = st.selectbox(
-    "Select evaluation metric",
-    ["precision", "recall", "f1-score"],
-    key="overview_selector_metric"
+language_metric = st.selectbox(
+    "Select a metric",
+    ["accuracy", "macro_precision", "macro_recall", "macro_f1"],
+    format_func=lambda x: x.replace("_", " ").title()
 )
 
 fig = px.bar(
-    class_df,
-    x="Category",
-    y=metric_choice,
-    color=metric_choice,
-    text=class_df[metric_choice].apply(
+    language_display,
+    x="Language",
+    y=language_metric,
+    color="Language",
+    text=language_display[language_metric].map(
         lambda x: f"{x:.2%}"
     ),
-    color_continuous_scale=["#6366f1", "#22d3ee"],
-    title=f"{metric_choice.title()} by Category"
+    title=f"{language_metric.replace('_', ' ').title()} by Language"
 )
 
-fig.update_traces(
-    textposition="outside"
-)
+fig.update_traces(textposition="outside")
 
 fig.update_layout(
-    template="plotly_dark",
     yaxis_range=[0, 1.1],
-    coloraxis_showscale=False,
-    paper_bgcolor="rgba(0,0,0,0)",
-    plot_bgcolor="rgba(0,0,0,0)"
+    showlegend=False,
+    template="plotly_white"
 )
 
-st.plotly_chart(
-    fig,
-    use_container_width=True
-)
+st.plotly_chart(fig, use_container_width=True)
 
 
-# ERROR ANALYSIS
+# --------------------------------------------------
+# MODEL COMPARISON
+# --------------------------------------------------
+
 st.divider()
-st.subheader("⚠️ Error Analysis")
+st.subheader("🔬 English Model Comparison")
 
-errors = predictions.loc[
-    y_true.ne(y_pred)
-].copy()
+if old_df is not None:
 
-error_count = len(errors)
-error_rate = error_count / len(predictions)
+    comparison_df = compare_models(old_df, multi_df)
 
-st.metric(
-    "Misclassified Articles",
-    f"{error_count} / {len(predictions)}",
-    f"{error_rate:.2%} error rate"
-)
+    if not comparison_df.empty:
 
-if not errors.empty:
+        comparison_metric = st.selectbox(
+            "Select comparison metric",
+            ["accuracy", "macro_precision", "macro_recall", "macro_f1"],
+            format_func=lambda x: x.replace("_", " ").title(),
+            key="comparison_metric"
+        )
 
-    display_columns = [
-    col for col in [
-        "true_label",
-        "predicted_label",
-        "text"
-    ]
-    if col in errors.columns
-]
+        fig = px.bar(
+            comparison_df,
+            x="model",
+            y=comparison_metric,
+            color="model",
+            text=comparison_df[comparison_metric].map(
+                lambda x: f"{x:.2%}"
+            ),
+            title=f"English Models — {comparison_metric.replace('_', ' ').title()}"
+        )
 
-    st.dataframe(
-        errors[display_columns].head(20),
-        use_container_width=True,
-        hide_index=True
-    )
+        fig.update_traces(textposition="outside")
+
+        fig.update_layout(
+            yaxis_range=[0, 1.1],
+            showlegend=False,
+            template="plotly_white"
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+        st.dataframe(
+            comparison_df.style.format({
+                "accuracy": "{:.2%}",
+                "macro_precision": "{:.2%}",
+                "macro_recall": "{:.2%}",
+                "macro_f1": "{:.2%}"
+            }),
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.info(
+            "The comparison is indicative: the old and new models "
+            "were evaluated on datasets with different sample counts. "
+            "A direct performance claim requires comparable test sets."
+        )
 
 else:
-    st.success("No classification errors found.")
+    st.warning("Original English predictions are unavailable.")
 
 
-# DETAILED REPORT
-with st.expander("📋 View detailed classification report"):
+# --------------------------------------------------
+# FRENCH DEMONSTRATION NOTICE
+# --------------------------------------------------
 
-    st.dataframe(
-        class_df,
-        use_container_width=True,
-        hide_index=True
-    )
+st.divider()
+st.subheader("🇫🇷 French Demonstration")
+
+st.info(
+    "French is currently available as a functional demonstration "
+    "using 10 synthetic examples. These examples are not part "
+    "of the English-Arabic evaluation and must not be interpreted "
+    "as a reliable French performance benchmark."
+)
 
 
+# --------------------------------------------------
 # FOOTER
+# --------------------------------------------------
+
 st.divider()
 
 st.caption(
-    "Zero-Shot NLP Project | Model Evaluation"
+    "Zero-Shot NLP Project | Multilingual Classification | "
+    "English · Arabic · French Demonstration"
 )
-

@@ -1,0 +1,2 @@
+﻿model,languages,samples,accuracy,macro_precision,macro_recall,macro_f1,execution_time_seconds,model_loading_time_seconds
+MoritzLaurer/mDeBERTa-v3-base-mnli-xnli,"en, ar",2000,0.759,0.7660908141653464,0.7573710655290722,0.756732598186251,0.04226207733154297,11.729387521743774

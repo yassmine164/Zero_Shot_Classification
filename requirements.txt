@@ -1,12 +1,26 @@
 
+# Data manipulation
 pandas
 numpy
+
+# Data visualization
 matplotlib
 seaborn
+plotly
+
+# Machine Learning
 scikit-learn
-datasets
+
+# NLP and Transformers
 transformers
 torch
 sentencepiece
+datasets
+langdetect
+
+# Web application
+streamlit
+
+# Jupyter environment
 jupyter
 ipykernel

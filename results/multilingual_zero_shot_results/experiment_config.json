@@ -1,0 +1,45 @@
+{
+    "model_name": "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli",
+    "task": "zero-shot-classification",
+    "languages_evaluated": [
+        "en",
+        "ar"
+    ],
+    "language_demonstration": [
+        "fr"
+    ],
+    "candidate_labels": {
+        "en": [
+            "business",
+            "entertainment",
+            "politics",
+            "sport",
+            "technology"
+        ],
+        "fr": [
+            "économie",
+            "divertissement",
+            "politique",
+            "sport",
+            "technologie"
+        ],
+        "ar": [
+            "الاقتصاد",
+            "الترفيه",
+            "السياسة",
+            "الرياضة",
+            "التكنولوجيا"
+        ]
+    },
+    "hypothesis_templates": {
+        "en": "This news article is about {}.",
+        "fr": "Cet article de presse traite de {}.",
+        "ar": "يتناول هذا المقال الإخباري موضوع {}."
+    },
+    "multi_label": false,
+    "chunk_size": 32,
+    "pipeline_batch_size": 8,
+    "seed": 42,
+    "gpu": "Tesla T4",
+    "execution_time_seconds": 0.04226207733154297
+}
